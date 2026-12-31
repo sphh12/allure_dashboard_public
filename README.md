@@ -4,6 +4,8 @@
 
 Allure Report 데이터를 수집하여 테스트 이력 관리, 트렌드 분석, 실패 원인 추적을 제공합니다.
 
+**[▶ 데모 보기](https://appium-dashboard-git-feat-public-demo-sph12test-6232s-projects.vercel.app)** — 가상 데이터로 동작하며, 로그인 없이 볼 수 있습니다.
+
 ---
 
 ## 주요 기능
