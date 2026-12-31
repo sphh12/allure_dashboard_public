@@ -8,3 +8,14 @@ export function filterByStatus<T extends { status: string }>(rows: T[], status: 
   const statuses = status?.split(",").filter(Boolean) ?? [];
   return statuses.length === 0 ? rows : rows.filter((r) => statuses.includes(r.status));
 }
+
+// 공개 모드 검색 — 마스킹한 뒤의 값에서 찾는다.
+// DB(원본 값)로 찾으면 결과가 나오는지만 봐도 가린 기기 · 브랜치 이름을 맞혀 볼 수 있다.
+export function searchMasked<
+  T extends { timestamp: string; gitBranch: string | null; gitCommit: string | null; deviceName: string | null },
+>(maskedRows: T[], q: string): T[] {
+  const word = q.toLowerCase();
+  return maskedRows.filter((r) =>
+    [r.timestamp, r.gitBranch, r.gitCommit, r.deviceName].some((v) => v?.toLowerCase().includes(word))
+  );
+}

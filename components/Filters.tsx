@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState, useEffect, useRef } from "react";
-import { setParam } from "@/lib/filterParams";
+import { setParam, formatDateInput } from "@/lib/filterParams";
 import { useFilterNav, useTypedQuery } from "./useFilterNav";
 
 const platformOptions = [
@@ -115,6 +115,8 @@ function CheckboxDropdown({
   );
 }
 
+const COMPLETE_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
 // 커스텀 날짜 입력: 숫자 연속 입력 → 자동 포맷 (20260202 → 2026-02-02)
 function DateInput({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
   const [text, setText] = useState(value);
@@ -127,36 +129,24 @@ function DateInput({ value, onChange, placeholder }: { value: string; onChange: 
   }, [value]);
 
   const handleInput = (e: React.ChangeEvent<HTMLInputElement>) => {
-    // 숫자만 추출 (최대 8자리)
-    const digits = e.target.value.replace(/\D/g, "").slice(0, 8);
-
-    // 자동 포맷: 20260202 → 2026-02-02
-    let formatted = "";
-    if (digits.length > 0) formatted = digits.slice(0, 4);
-    if (digits.length > 4) formatted += "-" + digits.slice(4, 6);
-    if (digits.length > 6) formatted += "-" + digits.slice(6, 8);
-
+    const { value: typed, selectionStart } = e.target;
+    const atEnd = selectionStart === null || selectionStart >= typed.length;
+    // 자동 포맷: 20260202 → 2026-02-02 (가운데를 고치는 중이면 친 그대로)
+    const formatted = formatDateInput(typed, selectionStart ?? undefined);
     setText(formatted);
 
-    // 커서를 끝으로 이동
-    requestAnimationFrame(() => {
-      if (inputRef.current) {
-        const pos = formatted.length;
-        inputRef.current.setSelectionRange(pos, pos);
-      }
-    });
-
-    // 완성된 날짜 (yyyy-mm-dd = 10자) → 필터 적용
-    if (formatted.length === 10) {
-      onChange(formatted);
-    } else if (digits.length === 0) {
-      onChange("");
+    // 끝에서 치는 중이면 "-" 가 붙어도 커서를 끝에 둔다
+    if (atEnd) {
+      requestAnimationFrame(() => inputRef.current?.setSelectionRange(formatted.length, formatted.length));
     }
+
+    // 완성된 날짜(yyyy-mm-dd)이거나 다 지웠으면 → 필터 적용
+    if (formatted === "" || COMPLETE_DATE.test(formatted)) onChange(formatted);
   };
 
   // 포커스 해제 시 미완성 입력은 실제 값으로 복원
   const handleBlur = () => {
-    if (text.length > 0 && text.length < 10) {
+    if (text !== "" && !COMPLETE_DATE.test(text)) {
       setText(value);
     }
   };

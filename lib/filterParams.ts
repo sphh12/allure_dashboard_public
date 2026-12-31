@@ -26,3 +26,11 @@ export function nextQuery(base: string, typed: string | null, edit?: (params: UR
   edit?.(params);
   return params.toString();
 }
+
+// 날짜 칸 — 숫자만 쳐도 2026-03-01 모양으로 맞춘다.
+// 커서가 끝이 아니면(월만 고치는 중 등) 친 그대로 둔다 — 다시 묶으면 뒤 숫자가 당겨져 날짜가 깨진다
+export function formatDateInput(text: string, caret = text.length): string {
+  if (caret < text.length) return text;
+  const digits = text.replace(/\D/g, "").slice(0, 8);
+  return [digits.slice(0, 4), digits.slice(4, 6), digits.slice(6)].filter(Boolean).join("-");
+}

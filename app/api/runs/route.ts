@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { DEMO_MODE, isPublicMode, maskRuns } from "@/lib/masking";
+import { searchMasked } from "@/lib/runScope";
 
 const NO_STORE_HEADERS = DEMO_MODE ? { "Cache-Control": "no-store" } : undefined;
 
@@ -28,7 +29,8 @@ export async function GET(req: NextRequest) {
     if (from) where.timestamp.gte = from;
     if (to) where.timestamp.lte = to;
   }
-  if (q) {
+  // 공개 모드는 마스킹한 뒤에 찾는다(아래 searchMasked)
+  if (q && !DEMO_MODE) {
     where.OR = [
       { timestamp: { contains: q, mode: "insensitive" } },
       { gitBranch: { contains: q, mode: "insensitive" } },
@@ -60,7 +62,8 @@ export async function GET(req: NextRequest) {
     },
   });
 
-  return NextResponse.json(maskRuns(runs), { headers: NO_STORE_HEADERS });
+  const masked = maskRuns(runs);
+  return NextResponse.json(DEMO_MODE && q ? searchMasked(masked, q) : masked, { headers: NO_STORE_HEADERS });
 }
 
 export async function POST(req: NextRequest) {

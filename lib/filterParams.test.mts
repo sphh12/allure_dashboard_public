@@ -1,6 +1,6 @@
 // lib/filterParams.ts 단위 테스트 — tsx로 실행(npm test), 실패 시 throw
 import assert from "node:assert";
-import { clearParams, nextQuery, setParam, toggleParam } from "./filterParams";
+import { clearParams, nextQuery, setParam, toggleParam, formatDateInput } from "./filterParams";
 
 const eq = (actual: string, expected: string, name: string) =>
   assert.strictEqual(decodeURIComponent(actual), expected, name);
@@ -19,5 +19,11 @@ eq(nextQuery("q=pix", null, (p) => setParam(p, "from", "2026-03-01")), "q=pix&fr
 // 3) 모두 지우기 — 친 글자까지 지운다
 eq(nextQuery("status=fail&platform=ios&from=2026-03-01", "pixel", clearParams), "", "하나도 남지 않는다");
 eq(nextQuery("", "pixel", clearParams), "", "검색하기 전에 지워도 되살아나지 않는다");
+
+// 4) 날짜 칸
+eq(formatDateInput("20260301"), "2026-03-01", "숫자만 쳐도 형식을 맞춘다");
+eq(formatDateInput("2026-"), "2026", "지우는 중에 - 가 다시 붙지 않는다");
+eq(formatDateInput("2026-03-0199"), "2026-03-01", "넘치는 숫자는 버린다");
+eq(formatDateInput("2026-1-01", 6), "2026-1-01", "가운데를 고치는 중에는 뒤 숫자를 당겨 오지 않는다");
 
 console.log("PASS: lib/filterParams");

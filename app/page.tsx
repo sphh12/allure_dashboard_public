@@ -6,8 +6,8 @@ import Filters from "@/components/Filters";
 import StatsBar from "@/components/StatsBar";
 import OverviewCharts from "@/components/OverviewCharts";
 import ThemeToggle from "@/components/ThemeToggle";
-import { maskRuns } from "@/lib/masking";
-import { filterByStatus } from "@/lib/runScope";
+import { DEMO_MODE, maskRuns } from "@/lib/masking";
+import { filterByStatus, searchMasked } from "@/lib/runScope";
 
 interface Props {
   searchParams: Promise<{
@@ -81,7 +81,8 @@ export default async function Home({ searchParams }: Props) {
     if (sp.from) where.timestamp.gte = sp.from.replace(/-/g, "");
     if (sp.to) where.timestamp.lte = sp.to.replace(/-/g, "") + "_999999";
   }
-  if (sp.q) {
+  // 공개 모드는 마스킹한 뒤에 찾는다(아래 searchMasked)
+  if (sp.q && !DEMO_MODE) {
     where.OR = [
       { timestamp: { contains: sp.q, mode: "insensitive" } },
       { gitBranch: { contains: sp.q, mode: "insensitive" } },
@@ -119,7 +120,8 @@ export default async function Home({ searchParams }: Props) {
     : allRuns;
 
   // 공개 모드 마스킹 적용
-  const runs = maskRuns(rawRuns);
+  const maskedRuns = maskRuns(rawRuns);
+  const runs = DEMO_MODE && sp.q ? searchMasked(maskedRuns, sp.q) : maskedRuns;
   const maskedAllRuns = maskRuns(allRuns);
 
   // 추이·날짜별 그래프용 — 상태 필터만 적용한다 (검색어·날짜·platform 은 아래 목록에만 적용)
