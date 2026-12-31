@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useState, useTransition } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { toggleParam } from "@/lib/filterParams";
+import { useFilterNav } from "./useFilterNav";
 
 interface Stats {
   total: number;
@@ -22,48 +23,15 @@ interface LatestRun {
 
 export default function StatsBar({ stats, latestRun }: { stats: Stats; latestRun: LatestRun | null }) {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const { params, push, clear } = useFilterNav();
   const passRate = stats.total > 0 ? Math.round((stats.passed / stats.total) * 100) : 0;
   const latestPassRate = latestRun && latestRun.total > 0 ? Math.round((latestRun.passed / latestRun.total) * 100) : 0;
 
-  // Optimistic UI: 로컬 상태로 즉시 반영, 서버 응답 대기 안 함
-  const [optimisticStatuses, setOptimisticStatuses] = useState<Set<string> | null>(null);
-  const [, startTransition] = useTransition();
+  const activeStatuses = (params.get("status") ?? "").split(",").filter(Boolean);
 
-  const serverStatuses = (searchParams.get("status") ?? "").split(",").filter(Boolean);
-  const activeStatuses = optimisticStatuses ? Array.from(optimisticStatuses) : serverStatuses;
-
-  // 서버 파라미터 변경 시 optimistic 상태 초기화
-  const serverKey = searchParams.toString();
-  const [lastServerKey, setLastServerKey] = useState(serverKey);
-  if (serverKey !== lastServerKey) {
-    setLastServerKey(serverKey);
-    setOptimisticStatuses(null);
-  }
-
-  const handleStatusClick = useCallback((status: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    if (status === "") {
-      // Total 클릭 → 모든 필터 초기화
-      setOptimisticStatuses(new Set());
-      startTransition(() => router.push("/", { scroll: false }));
-      return;
-    }
-    const current = new Set(serverStatuses);
-    if (current.has(status)) {
-      current.delete(status);
-    } else {
-      current.add(status);
-    }
-    setOptimisticStatuses(new Set(current));
-
-    if (current.size === 0) {
-      params.delete("status");
-    } else {
-      params.set("status", Array.from(current).join(","));
-    }
-    startTransition(() => router.push("?" + params.toString(), { scroll: false }));
-  }, [router, searchParams, serverStatuses, startTransition]);
+  // Total 클릭 → 모든 필터 초기화
+  const handleStatusClick = (status: string) =>
+    status === "" ? clear() : push((p) => toggleParam(p, "status", status));
 
   const cards = [
     { label: "Total", value: stats.total, status: "", color: "var(--white)", bg: "linear-gradient(135deg, rgba(100,116,139,0.15), rgba(51,65,85,0.25))", bgActive: "linear-gradient(135deg, rgba(100,116,139,0.25), rgba(51,65,85,0.35))", border: "var(--border-light)", activeBorder: "var(--muted)" },
@@ -145,8 +113,9 @@ export default function StatsBar({ stats, latestRun }: { stats: Stats; latestRun
               }`}
               style={{
                 background: isActive ? card.bgActive : card.bg,
-                border: isActive ? `2px solid ${card.activeBorder}` : `1px solid ${card.border}`,
-                boxShadow: isActive ? `0 0 16px ${card.activeBorder}40` : "none",
+                // 테두리 굵기를 바꾸면 카드가 2px 커져 아래가 밀린다 → 1px 로 두고 나머지 1px 은 그림자로 그린다
+                border: `1px solid ${isActive ? card.activeBorder : card.border}`,
+                boxShadow: isActive ? `0 0 0 1px ${card.activeBorder}, 0 0 16px ${card.activeBorder}40` : "none",
               }}
               onClick={() => handleStatusClick(card.status)}
             >

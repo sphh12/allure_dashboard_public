@@ -1,11 +1,13 @@
 import { prisma } from "@/lib/prisma";
 import { Suspense } from "react";
 import RunsTable from "@/components/RunsTable";
+import StableListSection from "@/components/StableListSection";
 import Filters from "@/components/Filters";
 import StatsBar from "@/components/StatsBar";
 import OverviewCharts from "@/components/OverviewCharts";
 import ThemeToggle from "@/components/ThemeToggle";
 import { maskRuns } from "@/lib/masking";
+import { filterByStatus } from "@/lib/runScope";
 
 interface Props {
   searchParams: Promise<{
@@ -120,6 +122,9 @@ export default async function Home({ searchParams }: Props) {
   const runs = maskRuns(rawRuns);
   const maskedAllRuns = maskRuns(allRuns);
 
+  // 추이·날짜별 그래프용 — 상태 필터만 적용한다 (검색어·날짜·platform 은 아래 목록에만 적용)
+  const trendRuns = filterByStatus(maskedAllRuns, sp.status);
+
   return (
     <main className="max-w-[1400px] mx-auto px-4 sm:px-6 py-6 sm:py-8 animate-in">
       {/* 헤더 — 클릭 시 초기 화면으로 + 테마 토글 */}
@@ -146,7 +151,7 @@ export default async function Home({ searchParams }: Props) {
 
       {/* 차트 Overview */}
       <Suspense>
-        <OverviewCharts allRuns={maskedAllRuns} allStats={aggregated} runs={runs} />
+        <OverviewCharts allRuns={maskedAllRuns} allStats={aggregated} runs={trendRuns} />
       </Suspense>
 
       {/* 필터 */}
@@ -167,7 +172,9 @@ export default async function Home({ searchParams }: Props) {
       </div>
 
       {/* 테이블 */}
-      <RunsTable runs={runs} />
+      <StableListSection>
+        <RunsTable runs={runs} />
+      </StableListSection>
     </main>
   );
 }

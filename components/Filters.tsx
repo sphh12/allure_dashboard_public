@@ -1,7 +1,8 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useState, useEffect, useRef, useMemo } from "react";
+import { useCallback, useState, useEffect, useRef } from "react";
+import { setParam } from "@/lib/filterParams";
+import { useFilterNav, useTypedQuery } from "./useFilterNav";
 
 const platformOptions = [
   { value: "android", label: "Android" },
@@ -37,9 +38,11 @@ function CheckboxDropdown({
   const ref = useRef<HTMLDivElement>(null);
 
   // 외부 selected 변경 시 동기화 (Clear 버튼 등)
+  // 배열이 아니라 값으로 비교한다 — 배열은 그릴 때마다 새로 만들어져, 고르는 중에 검색 결과가 도착하면 체크가 풀린다
+  const selectedKey = selected.join(",");
   useEffect(() => {
-    setLocal(selected);
-  }, [selected]);
+    setLocal(selectedKey.split(",").filter(Boolean));
+  }, [selectedKey]);
 
   // 닫힐 때 변경사항이 있으면 onChange 호출
   const closeAndApply = useCallback(() => {
@@ -75,7 +78,11 @@ function CheckboxDropdown({
         style={controlStyle}
         onClick={() => { if (open) closeAndApply(); else setOpen(true); }}
       >
-        <span style={{ color: selected.length > 0 ? "var(--white)" : "var(--text)" }}>
+        {/* 폰에서는 글자 폭을 고정한다 — 여러 개를 골라 길어지면 버튼이 다음 줄로 넘어간다 */}
+        <span
+          className="max-sm:w-14 max-sm:truncate text-left"
+          style={{ color: selected.length > 0 ? "var(--white)" : "var(--text)" }}
+        >
           {displayText}
         </span>
         <svg className="w-3 h-3 shrink-0" style={{ color: "var(--muted)" }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -198,36 +205,11 @@ function DateInput({ value, onChange, placeholder }: { value: string; onChange: 
 }
 
 export default function Filters() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
+  const { params: searchParams, push, type, clear } = useFilterNav();
+  const typed = useTypedQuery();
   const hasFilters = searchParams.toString().length > 0;
 
-  const update = useCallback(
-    (key: string, value: string) => {
-      const params = new URLSearchParams(searchParams.toString());
-      if (value) {
-        params.set(key, value);
-      } else {
-        params.delete(key);
-      }
-      router.push("?" + params.toString(), { scroll: false });
-    },
-    [router, searchParams]
-  );
-
-  // 디바운스 검색 — 300ms 후 자동 검색
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const debouncedSearch = useMemo(
-    () => (value: string) => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-      debounceRef.current = setTimeout(() => update("q", value), 300);
-    },
-    [update]
-  );
-
-  const clearAll = useCallback(() => {
-    router.push("/", { scroll: false });
-  }, [router]);
+  const update = (key: string, value: string) => push((p) => setParam(p, key, value));
 
   return (
     <div className="glass-bright rounded-xl p-4 space-y-3">
@@ -245,19 +227,16 @@ export default function Filters() {
             <circle cx="11" cy="11" r="8" strokeWidth="2" />
             <path d="M21 21l-4.35-4.35" strokeWidth="2" strokeLinecap="round" />
           </svg>
+          {/* key 에 검색어를 넣지 말 것 — 검색할 때마다 입력칸이 새로 만들어져 포커스가 사라진다 */}
           <input
-            key={searchParams.get("q") ?? ""}
             type="text"
             placeholder="timestamp, branch, device, commit, remark..."
-            defaultValue={searchParams.get("q") ?? ""}
+            value={typed ?? searchParams.get("q") ?? ""}
             className="w-full pl-10 pr-4 py-2.5 rounded-lg text-sm outline-none transition-all placeholder:text-white/20"
             style={controlStyle}
-            onChange={(e) => debouncedSearch(e.target.value)}
+            onChange={(e) => type(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                if (debounceRef.current) clearTimeout(debounceRef.current);
-                update("q", e.currentTarget.value);
-              }
+              if (e.key === "Enter") push(); // 0.3초를 기다리지 않고 바로 검색
             }}
           />
         </div>
@@ -295,7 +274,7 @@ export default function Filters() {
         {/* Clear */}
         {hasFilters && (
           <button
-            onClick={clearAll}
+            onClick={clear}
             className="px-3 py-2.5 rounded-lg text-xs font-medium transition-all hover:opacity-80 cursor-pointer"
             style={{ background: "rgba(239,68,68,0.15)", border: "1px solid rgba(239,68,68,0.3)", color: "var(--failed)" }}
           >

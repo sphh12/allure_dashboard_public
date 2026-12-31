@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useMemo, useTransition } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useMemo, useState } from "react";
+import { setParam, toggleParam } from "@/lib/filterParams";
+import { useFilterNav } from "./useFilterNav";
 import {
   PieChart,
   Pie,
@@ -123,53 +124,29 @@ const PLATFORM_TO_PARAM: Record<string, string> = {
 };
 
 export default function OverviewCharts({ allRuns, allStats, runs }: { allRuns: RunData[]; allStats: Stats; runs: RunData[] }) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const [, startTransition] = useTransition();
+  const { params: searchParams, push } = useFilterNav();
+  // 도넛 등장 애니메이션은 처음 한 번만. recharts 는 다시 그릴 때마다 애니메이션을 처음부터 돌려서,
+  // 값이 그대로인 검색 중에도 도넛 이름표가 1초쯤 사라졌다 나타난다.
+  const [donutDrawn, setDonutDrawn] = useState(false);
 
   // 현재 활성 필터 상태
   const activeStatuses = (searchParams.get("status") ?? "").split(",").filter(Boolean);
   const activePlatform = searchParams.get("platform") ?? "";
 
   // Status 차트 슬라이스 클릭 → status 필터 토글
-  const handleStatusClick = useCallback(
-    (name: string) => {
-      const paramValue = STATUS_TO_PARAM[name];
-      if (!paramValue) return;
-      const params = new URLSearchParams(searchParams.toString());
-      const current = (params.get("status") ?? "").split(",").filter(Boolean);
-      const idx = current.indexOf(paramValue);
-      if (idx >= 0) {
-        current.splice(idx, 1);
-      } else {
-        current.push(paramValue);
-      }
-      if (current.length === 0) {
-        params.delete("status");
-      } else {
-        params.set("status", current.join(","));
-      }
-      startTransition(() => router.push("?" + params.toString(), { scroll: false }));
-    },
-    [router, searchParams, startTransition]
-  );
+  const handleStatusClick = (name: string) => {
+    const paramValue = STATUS_TO_PARAM[name];
+    if (paramValue) push((p) => toggleParam(p, "status", paramValue));
+  };
 
   // Platform 차트 슬라이스 클릭 → platform 필터 토글
-  const handlePlatformClick = useCallback(
-    (name: string) => {
-      const paramValue = PLATFORM_TO_PARAM[name];
-      if (!paramValue) return;
-      const params = new URLSearchParams(searchParams.toString());
-      const currentPlatform = params.get("platform") ?? "";
-      if (currentPlatform === paramValue) {
-        params.delete("platform"); // 같은 값 클릭 → 해제
-      } else {
-        params.set("platform", paramValue);
-      }
-      startTransition(() => router.push("?" + params.toString(), { scroll: false }));
-    },
-    [router, searchParams, startTransition]
-  );
+  const handlePlatformClick = (name: string) => {
+    const paramValue = PLATFORM_TO_PARAM[name];
+    if (!paramValue) return;
+    // 같은 값 클릭 → 해제
+    push((p) => setParam(p, "platform", p.get("platform") === paramValue ? "" : paramValue));
+  };
+
   // 1. Status 도넛 차트 데이터 (항상 전체 기준)
   const statusData = useMemo(() => {
     const data = [
@@ -235,6 +212,8 @@ export default function OverviewCharts({ allRuns, allStats, runs }: { allRuns: R
                   paddingAngle={3}
                   dataKey="value"
                   label={renderOuterLabel}
+                  isAnimationActive={donutDrawn ? false : "auto"}
+                  onAnimationEnd={() => setDonutDrawn(true)}
                   labelLine={false}
                   strokeWidth={0}
                 >
@@ -379,6 +358,8 @@ export default function OverviewCharts({ allRuns, allStats, runs }: { allRuns: R
                   paddingAngle={3}
                   dataKey="value"
                   label={renderOuterLabel}
+                  isAnimationActive={donutDrawn ? false : "auto"}
+                  onAnimationEnd={() => setDonutDrawn(true)}
                   labelLine={false}
                   strokeWidth={0}
                 >
